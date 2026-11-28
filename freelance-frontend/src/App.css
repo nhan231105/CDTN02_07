@@ -1173,36 +1173,106 @@ dd {
   outline: 2px solid #14b8a6;
   outline-offset: 2px;
 }
+.conversation-box {
+  padding: 0;
+  overflow: hidden;
+}
+
+.conversation-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgb(var(--fg) / 0.12);
+}
+
+.conversation-header h2 {
+  margin: 2px 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.conversation-header p,
+.conversation-messages small,
+.conversation-compose-footer small {
+  color: var(--t3);
+  font-size: 0.8rem;
+}
+
+.conversation-header p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.conversation-history {
+  padding: 10px 16px 0;
+  text-align: center;
+}
+
+.conversation-viewport {
+  min-height: 180px;
+  max-height: min(52vh, 520px);
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: 14px clamp(12px, 3vw, 24px);
+}
+
 .conversation-messages {
   display: grid;
   gap: 0.75rem;
   list-style: none;
   padding: 0;
-  margin: 1rem 0;
+  margin: 0;
 }
+
 .conversation-messages li {
-  padding: 0.75rem;
-  border: 1px solid #819c99;
-  border-radius: 12px;
+  justify-self: start;
   width: fit-content;
-  max-width: 90%;
+  max-width: min(88%, 34rem);
+  padding: 8px 12px;
+  border: 1px solid rgb(var(--fg) / 0.12);
+  border-radius: 4px 14px 14px 14px;
+  background: rgb(var(--fg) / 0.05);
+  overflow-wrap: anywhere;
 }
+
 .conversation-messages li.mine {
   justify-self: end;
-  background: rgba(20, 184, 166, 0.12);
+  border-radius: 14px 4px 14px 14px;
+  border-color: rgb(var(--mint-rgb) / 0.3);
+  background: rgb(var(--mint-rgb) / 0.12);
 }
+
 .conversation-messages p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  margin: 0.35rem 0 0;
+  margin: 0.25rem 0 0;
 }
+
+.conversation-feedback,
+.conversation-compose {
+  padding: 12px clamp(12px, 3vw, 24px);
+  border-top: 1px solid rgb(var(--fg) / 0.12);
+}
+
 .conversation-compose {
   display: grid;
   gap: 0.5rem;
 }
-.conversation-compose button {
-  justify-self: end;
+
+.conversation-compose textarea {
+  width: 100%;
+  min-height: 72px;
+  max-height: 180px;
+  resize: vertical;
 }
+
+.conversation-compose-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .auth-bottom {
   text-align: center;
   font-size: 11px;

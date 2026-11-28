@@ -552,7 +552,7 @@ export default function JobDetail() {
               </div>
               <Link to="/student/profile">Cập nhật</Link>
             </div>
-            <Field label="Thư giới thiệu" id="coverLetter">
+            <Field label="Lời nhắn gửi nhà tuyển dụng" id="coverLetter">
               <textarea
                 id="coverLetter"
                 maxLength={2000}

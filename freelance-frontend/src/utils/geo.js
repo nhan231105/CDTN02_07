@@ -15,65 +15,61 @@ export const kmText = (km) =>
     ? Math.round(km * 1000) + ' m'
     : km.toFixed(1).replace('.', ',') + ' km'
 
-// Trung tâm vài thành phố lớn, dùng làm dự phòng khi không tra được địa chỉ qua mạng.
-const CITY_ANCHORS = [
-  { lat: 21.0285, lng: 105.8542, name: 'Hà Nội' },
-  { lat: 16.0544, lng: 108.2022, name: 'Đà Nẵng' },
-  { lat: 10.7769, lng: 106.7009, name: 'TP. Hồ Chí Minh' },
-  { lat: 10.0452, lng: 105.7469, name: 'Cần Thơ' },
-]
-
-export function nearestCityLabel(lat, lng) {
-  let best = CITY_ANCHORS[0]
-  let bestKm = Infinity
-  for (const c of CITY_ANCHORS) {
-    const km = distanceKm({ lat, lng }, c)
-    if (km < bestKm) {
-      bestKm = km
-      best = c
-    }
-  }
-  return bestKm <= 60 ? best.name : 'Gần ' + best.name
-}
-
-// Rút gọn địa chỉ của OpenStreetMap thành "Quận, Thành phố".
+// Keep the area label short for student profiles and the full address for jobs.
 function shortLabel(address = {}, fallback = '') {
-  const city = address.city || address.state || address.province || ''
-  const district =
-    address.city_district ||
-    address.suburb ||
-    address.quarter ||
-    address.county ||
-    address.town ||
-    ''
-  const label = [district, city].filter(Boolean).join(', ')
+  const city = address.city || address.state || address.province
+  const area = address.city_district || address.county || address.suburb ||
+    address.municipality || address.town || address.village || address.quarter
+  const label = [...new Set([area, city].filter(Boolean))].join(', ')
   return (label || fallback).slice(0, 100)
 }
 
-export async function reverseGeocode(lat, lng, signal) {
-  const res = await fetch(
-    `${API}/reverse?format=jsonv2&zoom=15&accept-language=vi&lat=${lat}&lon=${lng}`,
-    { signal },
-  )
-  if (!res.ok) throw new Error('Không tra được địa chỉ')
-  const data = await res.json()
-  return {
-    label: shortLabel(data.address, data.display_name || ''),
-    full: data.display_name || '',
+async function geocode(path, params, signal) {
+  const url = new URL(path, API)
+  url.search = new URLSearchParams({ format: 'jsonv2', 'accept-language': 'vi', ...params })
+  let response
+  try {
+    response = await fetch(url, { signal })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new Error('Không kết nối được dịch vụ bản đồ. Hãy kiểm tra mạng và thử lại.')
+  }
+  if (!response.ok) {
+    throw new Error('Dịch vụ bản đồ tạm thời không phản hồi. Hãy thử lại sau.')
+  }
+  try {
+    return await response.json()
+  } catch {
+    throw new Error('Dịch vụ bản đồ trả dữ liệu không hợp lệ.')
   }
 }
 
+export async function reverseGeocode(lat, lng, signal) {
+  const data = await geocode('/reverse', { lat, lon: lng, zoom: 18 }, signal)
+  const full = data.display_name || ''
+  return { label: shortLabel(data.address, full), full }
+}
+
 export async function searchPlaces(query, signal) {
-  const res = await fetch(
-    `${API}/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=vn&accept-language=vi&q=${encodeURIComponent(query)}`,
-    { signal },
-  )
-  if (!res.ok) throw new Error('Không tìm được địa điểm')
-  const list = await res.json()
-  return list.map((p) => ({
-    lat: Number(p.lat),
-    lng: Number(p.lon),
-    name: p.display_name,
-    label: shortLabel(p.address, p.display_name),
-  }))
+  const places = await geocode('/search', {
+    q: query, countrycodes: 'vn', addressdetails: 1, limit: 5,
+  }, signal)
+  if (!Array.isArray(places)) throw new Error('Dịch vụ bản đồ trả dữ liệu không hợp lệ.')
+  return places.flatMap((place) => {
+    const lat = Number.parseFloat(place.lat)
+    const lng = Number.parseFloat(place.lon)
+    const name = place.display_name
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 ||
+        !Number.isFinite(lng) || Math.abs(lng) > 180 || !name) return []
+    const [south, north, west, east] = (place.boundingbox || []).map(Number)
+    const bounds =
+      south < north && west < east && south >= -90 && north <= 90 && west >= -180 && east <= 180
+        ? [[south, west], [north, east]]
+        : null
+    return [{
+      id: place.place_id ?? name + ':' + lat + ',' + lng,
+      lat, lng, name, bounds,
+      label: shortLabel(place.address, name),
+    }]
+  })
 }

@@ -361,7 +361,7 @@ export default function StudentProfile({ employer = false }) {
                     <MapPicker
                       value={
                         form.lat != null
-                          ? { lat: form.lat, lng: form.lng }
+                          ? { lat: form.lat, lng: form.lng, label: form.preferredArea }
                           : null
                       }
                       onChange={(p) =>
@@ -369,7 +369,7 @@ export default function StudentProfile({ employer = false }) {
                           ...f,
                           lat: p.lat,
                           lng: p.lng,
-                          preferredArea: p.label || f.preferredArea,
+                          preferredArea: p.label.slice(0, 100),
                         }))
                       }
                     />

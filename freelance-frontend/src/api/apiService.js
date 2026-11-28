@@ -91,12 +91,12 @@ const api = {
   resetPassword: (data) => request('POST', '/auth/password/reset', data),
   requestPasswordChangeCode: () =>
     request('POST', '/auth/password/change-code'),
-  conversation: (id, page) =>
-    request('GET', '/applications/' + id + '/messages', null, { page }),
+  conversation: (id, page, signal) =>
+    request('GET', '/applications/' + id + '/messages', null, { page }, { signal }),
   sendMessage: (id, body) =>
     request('POST', '/applications/' + id + '/messages', { body }),
-  readMessages: (id, through) =>
-    request('PATCH', '/applications/' + id + '/messages/read', { through }),
+  readMessages: (id, through, signal) =>
+    request('PATCH', '/applications/' + id + '/messages/read', { through }, null, { signal }),
   login: (data) => request('POST', '/auth/login', data),
   profile: () => request('GET', '/me/profile'),
   saveProfile: (data) => request('PUT', '/me/profile', data),

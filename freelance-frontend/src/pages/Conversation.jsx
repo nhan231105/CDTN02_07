@@ -1,9 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import api from '../api/apiService'
 import { useAuth } from '../context/auth'
 import { Empty, Feedback, Loading } from '../components/UI'
 import { datetime } from '../utils/format'
+
+const MAX_LENGTH = 2000
+const REFRESH_MS = 10000
+
+function mergeMessages(previous, incoming) {
+  const messages = new Map(previous.map((message) => [message.id, message]))
+  for (const message of incoming) {
+    const known = messages.get(message.id)
+    messages.set(message.id, { ...message, readAt: message.readAt || known?.readAt })
+  }
+  return [...messages.values()].sort((a, b) => a.id - b.id)
+}
 
 export default function Conversation() {
   const { id } = useParams()
@@ -12,30 +24,53 @@ export default function Conversation() {
 
 function Thread({ id }) {
   const { user } = useAuth()
+  const employer = user.role === 'EMPLOYER'
+  const viewport = useRef(null)
+  const scroll = useRef(null)
+  const readingLatest = useRef(null)
+  const sendingMessage = useRef(false)
   const [thread, setThread] = useState(null)
-  const [older, setOlder] = useState([])
+  const [messages, setMessages] = useState([])
   const [page, setPage] = useState(0)
   const [hasOlder, setHasOlder] = useState(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [loadingHistory, setLoadingHistory] = useState(false)
-  const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
+
+  const keepNearBottom = () => {
+    const node = viewport.current
+    if (!node || node.scrollHeight - node.scrollTop - node.clientHeight < 64) {
+      scroll.current = { bottom: true }
+    }
+  }
+
   const load = useCallback(async () => {
+    if (readingLatest.current) return
+    const controller = new AbortController()
+    readingLatest.current = controller
     try {
-      const latest = await api.conversation(id, 0)
-      setOlder((previous) => {
-        const merged = new Map(
-          [...previous, ...latest.messages].map((item) => [item.id, item]),
-        )
-        return [...merged.values()]
-      })
+      const latest = await api.conversation(id, 0, controller.signal)
+      if (controller.signal.aborted) return
+      keepNearBottom()
+      setMessages((previous) => mergeMessages(previous, latest.messages))
       setThread(latest)
-      setError('')
+      setLoadError('')
       if (latest.unread && latest.messages[0] && !document.hidden) {
-        await api.readMessages(id, latest.messages[0].id)
+        // A read-receipt failure should not prevent viewing the conversation.
+        await api.readMessages(id, latest.messages[0].id, controller.signal).catch(() => {})
       }
-    } catch (err) {
-      setError(err.message)
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        if (error.status === 403 || error.status === 404) {
+          setThread(null)
+          setMessages([])
+        }
+        setLoadError(error.message)
+      }
+    } finally {
+      if (readingLatest.current === controller) readingLatest.current = null
     }
   }, [id])
 
@@ -43,30 +78,39 @@ function Thread({ id }) {
     const refresh = () => {
       if (!document.hidden) load()
     }
-    const initial = setTimeout(refresh, 0)
-    const timer = setInterval(refresh, 10000)
+    const initial = setTimeout(load, 0)
+    const timer = setInterval(refresh, REFRESH_MS)
     document.addEventListener('visibilitychange', refresh)
     return () => {
+      readingLatest.current?.abort()
+      readingLatest.current = null
       clearTimeout(initial)
       clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [load])
 
+  useLayoutEffect(() => {
+    const node = viewport.current
+    const position = scroll.current
+    if (!node || !position) return
+    node.scrollTop = position.bottom ? node.scrollHeight : node.scrollHeight - position.distance
+    scroll.current = null
+  }, [messages])
+
   async function history() {
+    if (loadingHistory) return
     setLoadingHistory(true)
+    setActionError('')
     try {
       const next = await api.conversation(id, page + 1)
-      setOlder((previous) => {
-        const merged = new Map(
-          [...next.messages, ...previous].map((item) => [item.id, item]),
-        )
-        return [...merged.values()]
-      })
+      const node = viewport.current
+      if (node) scroll.current = { distance: node.scrollHeight - node.scrollTop }
+      setMessages((previous) => mergeMessages(previous, next.messages))
       setPage(page + 1)
       setHasOlder(next.hasOlder)
-    } catch (err) {
-      setError(err.message)
+    } catch (error) {
+      setActionError(error.message)
     } finally {
       setLoadingHistory(false)
     }
@@ -74,95 +118,101 @@ function Thread({ id }) {
 
   async function send(event) {
     event.preventDefault()
-    if (!text.trim()) return
+    if (sendingMessage.current || !text.trim()) return
+    sendingMessage.current = true
     setSending(true)
+    setActionError('')
     try {
-      const message = await api.sendMessage(id, text)
-      setOlder((previous) =>
-        previous.some((item) => item.id === message.id)
-          ? previous
-          : [...previous, message],
-      )
+      const message = await api.sendMessage(id, text.trim())
+      scroll.current = { bottom: true }
+      setMessages((previous) => mergeMessages(previous, [message]))
       setText('')
-      setError('')
-    } catch (err) {
-      setError(err.message)
+    } catch (error) {
+      setActionError(error.message)
     } finally {
+      sendingMessage.current = false
       setSending(false)
     }
   }
 
   return (
     <div className="container section narrow">
-      <Link
-        className="back-link"
-        to={
-          user.role === 'EMPLOYER' ? '/employer/jobs' : '/student/applications'
-        }
-      >
-        ← Quay lại ứng tuyển
+      <Link className="back-link" to={employer ? '/employer/jobs' : '/student/applications'}>
+        ← {employer ? 'Về tin tuyển dụng' : 'Về đơn ứng tuyển'}
       </Link>
       <h1>Trao đổi công việc</h1>
-      <Feedback error={error} />
-      {!thread && !error && <Loading />}
-      {!thread && error && (
-        <button className="btn secondary" onClick={load}>
-          Thử lại
-        </button>
+      {!thread && (
+        <>
+          <Feedback error={loadError} />
+          {loadError ? <button type="button" className="btn secondary" onClick={load}>Thử lại</button> : <Loading />}
+        </>
       )}
       {thread && (
-        <>
-          <p>
-            {thread.jobTitle} · {thread.participant}
-          </p>
+        <section className="surface conversation-box" aria-label="Hộp thoại nhắn tin">
+          <header className="conversation-header">
+            <p>{employer ? 'Ứng viên' : 'Nhà tuyển dụng'}</p>
+            <h2>{thread.participant}</h2>
+            <p>{thread.jobTitle}</p>
+          </header>
           {(hasOlder ?? thread.hasOlder) && (
-            <button
-              className="btn secondary small"
-              disabled={loadingHistory}
-              onClick={history}
-            >
-              Tải tin nhắn cũ hơn
-            </button>
+            <div className="conversation-history">
+              <button type="button" className="btn secondary small" disabled={loadingHistory} onClick={history}>
+                {loadingHistory ? 'Đang tải…' : 'Tải tin nhắn cũ hơn'}
+              </button>
+            </div>
           )}
-          {older.length ? (
-            <ol
-              className="conversation-messages"
-              aria-label="Lịch sử hội thoại"
-            >
-              {[...older]
-                .sort((a, b) => a.id - b.id)
-                .map((item) => (
+          <div ref={viewport} className="conversation-viewport" role="log" aria-label="Lịch sử hội thoại" tabIndex={0}>
+            {messages.length ? (
+              <ol className="conversation-messages">
+                {messages.map((item) => (
                   <li key={item.id} className={item.mine ? 'mine' : ''}>
                     <small>
                       {item.mine ? 'Bạn' : thread.participant} ·{' '}
-                      {datetime(item.sentAt)}
+                      <time dateTime={item.sentAt}>{datetime(item.sentAt)}</time>
                       {item.mine && item.readAt ? ' · Đã đọc' : ''}
                     </small>
                     <p>{item.body}</p>
                   </li>
                 ))}
-            </ol>
-          ) : (
-            <Empty title="Chưa có tin nhắn">
-              Bạn có thể bắt đầu trao đổi về lịch và địa điểm làm việc.
-            </Empty>
+              </ol>
+            ) : (
+              <Empty title="Chưa có tin nhắn">
+                Bạn có thể bắt đầu trao đổi về lịch và địa điểm làm việc.
+              </Empty>
+            )}
+          </div>
+          {loadError && (
+            <div className="conversation-feedback">
+              <Feedback error={loadError} />
+              <button type="button" className="btn secondary small" onClick={load}>Tải lại tin nhắn</button>
+            </div>
           )}
           <form className="conversation-compose" onSubmit={send}>
+            <Feedback error={actionError} />
             <label htmlFor="message-body">Tin nhắn</label>
             <textarea
               id="message-body"
-              rows={3}
-              maxLength={2000}
+              rows={2}
+              maxLength={MAX_LENGTH}
               value={text}
               disabled={sending}
+              placeholder="Nhập tin nhắn…"
               onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                event.preventDefault()
+                event.currentTarget.form.requestSubmit()
+              }}
               required
             />
-            <button className="btn primary" disabled={sending || !text.trim()}>
-              {sending ? 'Đang gửi…' : 'Gửi tin nhắn'}
-            </button>
+            <div className="conversation-compose-footer">
+              <small>Shift + Enter để xuống dòng</small>
+              <button type="submit" className="btn primary" disabled={sending || !text.trim()}>
+                {sending ? 'Đang gửi…' : 'Gửi tin nhắn'}
+              </button>
+            </div>
           </form>
-        </>
+        </section>
       )}
     </div>
   )

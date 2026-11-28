@@ -275,6 +275,51 @@ class SecurityProfileIntegrationTest {
         String st=student();
         mvc.perform(put("/me/profile").header("Authorization","Bearer "+st).contentType("application/json").content(body(Map.of("preferredArea","Quận 1, TP.HCM","lat",10.7769,"lng",106.7009)))).andExpect(status().isOk()).andExpect(jsonPath("$.lat").value(10.7769));
     }
+    @Test
+    void mapLocationsRemainAvailableAfterSaveAndReload() throws Exception {
+        String studentToken = student();
+        mvc.perform(put("/me/profile").header("Authorization", "Bearer " + studentToken)
+                .contentType("application/json").content(body(Map.of(
+                        "preferredArea", "Tỉnh Cà Mau", "lat", 9.176, "lng", 105.152))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/me/profile").header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredArea").value("Tỉnh Cà Mau"))
+                .andExpect(jsonPath("$.lat").value(9.176))
+                .andExpect(jsonPath("$.lng").value(105.152));
+
+        var employer = data("EMPLOYER");
+        register(employer);
+        String employerToken = login(employer);
+        var created = mvc.perform(post("/jobs").header("Authorization", "Bearer " + employerToken)
+                .contentType("application/json").content(body(Map.ofEntries(
+                        Map.entry("title", "Nhân viên bán hàng"),
+                        Map.entry("description", "Hỗ trợ bán hàng và sắp xếp sản phẩm tại cửa hàng"),
+                        Map.entry("category", "Sales"), Map.entry("location", "Tỉnh Cà Mau"),
+                        Map.entry("address", "Cà Mau, Việt Nam"), Map.entry("salary", 35000),
+                        Map.entry("workSchedule", "Ca tối"),
+                        Map.entry("deadline", java.time.LocalDate.now().plusDays(20).toString()),
+                        Map.entry("lat", 9.176), Map.entry("lng", 105.152)))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long jobId = json.readTree(created).get("id").longValue();
+        mvc.perform(get("/jobs/" + jobId))
+                .andExpect(jsonPath("$.address").value("Cà Mau, Việt Nam"))
+                .andExpect(jsonPath("$.lat").value(9.176))
+                .andExpect(jsonPath("$.lng").value(105.152));
+
+        String address = "Phường Sài Gòn, TP. Hồ Chí Minh";
+        mvc.perform(put("/jobs/" + jobId).header("Authorization", "Bearer " + employerToken)
+                .contentType("application/json").content(body(Map.of(
+                        "location", address, "address", address, "lat", 10.779, "lng", 106.700))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/jobs/" + jobId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.address").value(address))
+                .andExpect(jsonPath("$.location").value(address))
+                .andExpect(jsonPath("$.lat").value(10.779))
+                .andExpect(jsonPath("$.lng").value(106.700));
+    }
+
     @Test void accountChangesRequirePasswordAndRespect48HourLimit()throws Exception{        var d=data("STUDENT");register(d);String token=login(d);
         mvc.perform(patch("/me/account").header("Authorization","Bearer "+token).contentType("application/json").content(body(Map.of("email","changed"+d.get("email"),"currentPassword","WrongPassword!")))).andExpect(status().isForbidden());
         mvc.perform(patch("/me/account").header("Authorization","Bearer "+token).contentType("application/json").content(body(Map.of("email","changed"+d.get("email"),"currentPassword",d.get("password"))))).andExpect(status().isOk());

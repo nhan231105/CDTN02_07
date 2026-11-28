@@ -122,9 +122,7 @@ test('7 Use Cases persist through UI, API and H2', async ({
     .getByLabel('Giới thiệu bản thân')
     .fill('Sinh viên yêu thích thiết kế và phát triển sản phẩm số.')
   await student.getByRole('button', { name: 'Lưu hồ sơ', exact: true }).click()
-  await expect(student.getByRole('status')).toContainText(
-    'Đã lưu hồ sơ thành công.',
-  )
+  await expect(student.getByText('Đã lưu hồ sơ thành công.', { exact: true })).toBeVisible()
   await student
     .locator('input[type=file][accept="application/pdf"]')
     .setInputFiles({
@@ -132,13 +130,11 @@ test('7 Use Cases persist through UI, API and H2', async ({
       mimeType: 'application/pdf',
       buffer: pdfBuffer(),
     })
-  await expect(student.getByRole('status')).toContainText('CV đã được tải lên.')
+  await expect(student.getByText('CV đã được tải lên.', { exact: true })).toBeVisible()
   await student
     .locator('input[type=file][accept="image/png,image/jpeg"]')
     .setInputFiles('src/assets/hero.png')
-  await expect(student.getByRole('status')).toContainText(
-    'Ảnh đại diện đã được cập nhật.',
-  )
+  await expect(student.getByText('Ảnh đại diện đã được cập nhật.', { exact: true })).toBeVisible()
   await student.reload()
   await expect(student.getByLabel('Giới thiệu bản thân')).toHaveValue(
     'Sinh viên yêu thích thiết kế và phát triển sản phẩm số.',
@@ -187,7 +183,7 @@ test('7 Use Cases persist through UI, API and H2', async ({
     .getByRole('button', { name: 'Ứng tuyển ngay', exact: true })
     .click()
   await student
-    .getByLabel('Thư giới thiệu', { exact: true })
+    .getByLabel('Lời nhắn gửi nhà tuyển dụng', { exact: true })
     .fill('Tôi mong muốn phát triển kỹ năng thiết kế trong môi trường thực tế.')
   await student.getByRole('checkbox').check()
   await student
@@ -242,16 +238,18 @@ test('7 Use Cases persist through UI, API and H2', async ({
     .getByLabel('Tin nhắn', { exact: true })
     .fill('Em có thể bắt đầu vào thứ Hai.')
   await student.getByRole('button', { name: 'Gửi tin nhắn' }).click()
-  await employer.reload()
-  await expect(
-    employer.getByText('Em có thể bắt đầu vào thứ Hai.'),
-  ).toBeVisible()
+  await employer.bringToFront()
+  const employerChat = employer.getByRole('log', { name: 'Lịch sử hội thoại' })
+  await expect(employerChat.getByText('Em có thể bắt đầu vào thứ Hai.')).toBeVisible({ timeout: 20000 })
   await employer
     .getByLabel('Tin nhắn', { exact: true })
     .fill('Hẹn em thứ Hai lúc 9 giờ.')
-  await employer.getByRole('button', { name: 'Gửi tin nhắn' }).click()
-  await student.reload()
-  await expect(student.getByText('Hẹn em thứ Hai lúc 9 giờ.')).toBeVisible()
+  await employer.getByLabel('Tin nhắn', { exact: true }).press('Enter')
+  await student.bringToFront()
+  const studentChat = student.getByRole('log', { name: 'Lịch sử hội thoại' })
+  await expect(studentChat.getByText('Hẹn em thứ Hai lúc 9 giờ.')).toBeVisible({ timeout: 20000 })
+  await employer.bringToFront()
+  await expect(employerChat.getByText(/Đã đọc/)).toBeVisible({ timeout: 20000 })
 
   await employer.goto('/employer/jobs')
   const card = employer.locator('article').filter({

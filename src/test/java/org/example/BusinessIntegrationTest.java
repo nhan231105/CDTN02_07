@@ -241,6 +241,15 @@ class BusinessIntegrationTest {
                 .contentType("application/json").content("{\"through\":" + messageId + "}")).andExpect(status().isNoContent());
         mvc.perform(get(path).header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.unread").value(0));
+        mvc.perform(post(path).header("Authorization", "Bearer " + studentToken)
+                .contentType("application/json").content("{\"body\":\"Em xác nhận có mặt.\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mine").value(true));
+        mvc.perform(get(path).header("Authorization", "Bearer " + employerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages[0].body").value("Em xác nhận có mặt."))
+                .andExpect(jsonPath("$.messages[0].mine").value(false))
+                .andExpect(jsonPath("$.messages[1].readAt").isNotEmpty());
     }
     @Test void replacingProfileCvKeepsOriginalApplicationSnapshot() throws Exception {
         Job job=job("Snapshot");byte[] first=pdf("Original CV");String original=upload(studentToken,first);

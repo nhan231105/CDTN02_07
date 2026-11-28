@@ -363,14 +363,17 @@ export default function EmployerDashboard() {
               <MapPicker
                 height={260}
                 value={
-                  form.lat != null ? { lat: form.lat, lng: form.lng } : null
+                  form.lat != null
+                    ? { lat: form.lat, lng: form.lng, label: form.address || form.location }
+                    : null
                 }
                 onChange={(p) =>
                   setForm((f) => ({
                     ...f,
                     lat: p.lat,
                     lng: p.lng,
-                    address: p.label || f.address || '',
+                    address: p.name.slice(0, 255),
+                    location: p.label.slice(0, 100),
                   }))
                 }
               />
