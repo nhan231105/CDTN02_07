@@ -168,6 +168,14 @@ test('7 Use Cases persist through UI, API and H2', async ({
     employer.getByRole('heading', { name: title, exact: true }),
   ).toBeVisible()
 
+  const employerToken = await employer.evaluate(() => sessionStorage.getItem('campuswork.token'))
+  const uploadedCompanyLogo = await request.post(API + '/me/logo', {
+    headers: { Authorization: 'Bearer ' + employerToken },
+    multipart: {
+      file: { name: 'test-logo.png', mimeType: 'image/png', buffer: await readFile('../db/seed-assets/logos/cw01.png') },
+    },
+  })
+  expect(uploadedCompanyLogo.status()).toBe(201)
   await student.goto('/jobs')
   await student.getByLabel('Từ khóa tìm kiếm').fill(title)
   await student.getByRole('button', { name: 'Tìm việc', exact: true }).click()
@@ -224,6 +232,30 @@ test('7 Use Cases persist through UI, API and H2', async ({
     }),
   ).toBeVisible()
 
+  await student.bringToFront()
+  await student.goto('/jobs')
+  await student.getByLabel('Từ khóa tìm kiếm').fill(title)
+  await student.getByRole('button', { name: 'Tìm việc', exact: true }).click()
+  await student.getByRole('heading', { name: title, exact: true }).click()
+  await expect(student.getByRole('link', { name: 'Nhắn tin', exact: true })).toHaveAttribute('href', /\/messages\?conversation=\d+/)
+  await student.getByRole('button', { name: 'Lưu việc làm', exact: true }).click()
+  await expect(student.getByRole('button', { name: 'Bỏ lưu việc làm', exact: true })).toBeVisible()
+  await student.getByRole('link', { name: 'Việc đã lưu', exact: true }).click()
+  const saved = student.locator('.saved-item').filter({ hasText: title })
+  await expect(saved.locator('.company-logo img')).toBeVisible()
+  await expect.poll(() => saved.locator('.company-logo img').evaluate(image => image.naturalWidth)).toBe(512)
+  await saved.getByRole('link', { name: 'Nhắn tin', exact: true }).click()
+  await expect(student).toHaveURL(/\/messages\?conversation=\d+/)
+  await expect(student.getByRole('link', { name: 'Hồ sơ công ty' })).toBeVisible()
+  await student.getByLabel('Tìm hội thoại').fill(title)
+  await student.getByLabel('Tìm hội thoại').press('Enter')
+  await expect(student.getByRole('complementary', { name: 'Danh sách hội thoại' }).getByText(title)).toBeVisible()
+  await student.setViewportSize({ width: 390, height: 844 })
+  await student.getByRole('button', { name: '← Hội thoại' }).click()
+  await expect(student.getByRole('log', { name: 'Lịch sử hội thoại' })).toHaveCount(0)
+  await student.getByRole('complementary', { name: 'Danh sách hội thoại' }).getByRole('link').filter({ hasText: title }).click()
+  await expect(student.getByRole('log', { name: 'Lịch sử hội thoại' })).toBeVisible()
+  await student.setViewportSize({ width: 1280, height: 900 })
   await student.goto('/notifications')
   const accepted = student
     .locator('.notification-card')
@@ -250,6 +282,7 @@ test('7 Use Cases persist through UI, API and H2', async ({
   await expect(studentChat.getByText('Hẹn em thứ Hai lúc 9 giờ.')).toBeVisible({ timeout: 20000 })
   await employer.bringToFront()
   await expect(employerChat.getByText(/Đã đọc/)).toBeVisible({ timeout: 20000 })
+  await expect(employer.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Tin nhắn, 0 chưa đọc' })).toBeVisible()
 
   await employer.goto('/employer/jobs')
   const card = employer.locator('article').filter({

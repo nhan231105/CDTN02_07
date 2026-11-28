@@ -13,6 +13,7 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import ForgotPassword from './pages/ForgotPassword'
 import Conversation from './pages/Conversation'
+import Messages from './pages/Messages'
 import Jobs from './pages/Jobs'
 import Landing from './pages/Landing'
 import EmployerPublic from './pages/EmployerPublic'
@@ -67,6 +68,7 @@ export function AppRoutes() {
         <Route path="register" element={<Register />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route element={<RequireAuth roles={['STUDENT', 'EMPLOYER']} />}>
+          <Route path="messages" element={<Messages />} />
           <Route path="applications/:id/messages" element={<Conversation />} />
         </Route>
         <Route element={<RequireAuth />}>

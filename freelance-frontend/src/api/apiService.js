@@ -91,6 +91,14 @@ const api = {
   resetPassword: (data) => request('POST', '/auth/password/reset', data),
   requestPasswordChangeCode: () =>
     request('POST', '/auth/password/change-code'),
+  inbox: (page, q, signal) =>
+    request('GET', '/me/conversations', null, { page, q }, { signal }),
+  messagesUnread: (signal) =>
+    request('GET', '/me/conversations/unread', null, null, { signal }),
+  jobConversation: (jobId) => request('GET', '/me/conversations/job/' + jobId),
+  conversationAvatar: (id, signal) =>
+    request('GET', '/applications/' + id + '/messages/avatar', null, null, { blob: true, signal }),
+  application: (id) => request('GET', '/applications/' + id),
   conversation: (id, page, signal) =>
     request('GET', '/applications/' + id + '/messages', null, { page }, { signal }),
   sendMessage: (id, body) =>

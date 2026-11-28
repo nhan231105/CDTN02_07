@@ -57,6 +57,15 @@ export default function SavedJobs() {
                 saved
                 onToggleSave={() => remove(item.job.id)}
               />
+              {item.conversationId ? (
+                <Link className="btn secondary small" to={'/messages?conversation=' + item.conversationId}>
+                  Nhắn tin
+                </Link>
+              ) : item.available && (
+                <Link className="btn secondary small" to={'/jobs/' + item.job.id}>
+                  {item.applicationStatus ? 'Xem công việc' : 'Xem và ứng tuyển'}
+                </Link>
+              )}
               {!item.available && (
                 <p className="muted small-text">
                   Tin này đã đóng hoặc hết hạn ứng tuyển.

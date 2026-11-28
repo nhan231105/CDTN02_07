@@ -1,7 +1,7 @@
 import { useMessage } from '../context/toast'
 import { date, shiftLabels } from '../utils/format'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import api, { download } from '../api/apiService'
 import {
   Empty,
@@ -14,6 +14,8 @@ import {
 } from '../components/UI'
 export default function Applicants() {
   const { id } = useParams()
+  const [params] = useSearchParams()
+  const application = params.get('application')
   const [page, setPage] = useState(null)
   const [number, setNumber] = useState(0)
   const [job, setJob] = useState(null)
@@ -28,9 +30,15 @@ export default function Applicants() {
   const [reportError, setReportError] = useState('')
   const load = useCallback(async () => {
     setLoading(true)
+    setError('')
     try {
       const [p, j] = await Promise.all([
-        api.applicants(id, number),
+        application
+          ? api.application(application).then((item) => ({
+              content: String(item.jobId) === id ? [item] : [],
+              totalPages: 1,
+            }))
+          : api.applicants(id, number),
         api.job(id),
       ])
       setPage(p)
@@ -40,7 +48,7 @@ export default function Applicants() {
     } finally {
       setLoading(false)
     }
-  }, [id, number])
+  }, [id, number, application])
   useEffect(() => {
     Promise.resolve().then(load)
   }, [load])
@@ -92,6 +100,7 @@ export default function Applicants() {
         </div>
         {job && <Status value={job.status} />}
       </div>
+      {application && <Link className="back-link" to={'/employer/jobs/' + id + '/applications'}>Xem tất cả ứng viên</Link>}
       <Feedback error={error} />
       {loading ? (
         <Loading />
@@ -154,7 +163,7 @@ export default function Applicants() {
                 {app.status === 'APPROVED' && (
                   <Link
                     className="btn secondary small"
-                    to={'/applications/' + app.id + '/messages'}
+                    to={'/messages?conversation=' + app.id}
                   >
                     Liên hệ ứng viên
                   </Link>
@@ -221,7 +230,8 @@ export default function Applicants() {
           }
           onClose={() => setDecision(null)}
         >
-          <Feedback error={error} />
+          {application && <Link className="back-link" to={'/employer/jobs/' + id + '/applications'}>Xem tất cả ứng viên</Link>}
+      <Feedback error={error} />
           <p>
             Bạn xác nhận {decision.value === 'APPROVED' ? 'duyệt' : 'từ chối'}{' '}
             hồ sơ của <strong>{decision.fullName}</strong>?

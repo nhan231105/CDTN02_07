@@ -4425,3 +4425,140 @@ blockquote {
 .jobs-dark .check-label input {
   accent-color: var(--lime);
 }
+
+.messages-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.messages-grid {
+  display: grid;
+  grid-template-columns: minmax(270px, .85fr) minmax(0, 1.65fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.messages-sidebar {
+  padding: 12px;
+  min-width: 0;
+}
+
+.messages-search, .messages-pagination, .messages-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.messages-search input {
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.messages-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  max-height: 64vh;
+  overflow: auto;
+}
+
+.messages-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  color: inherit;
+}
+
+.messages-item:hover, .messages-item.selected {
+  background: rgb(var(--mint-rgb) / 0.14);
+}
+
+.messages-item .company-logo {
+  width: 38px;
+  height: 38px;
+  font-size: 1rem;
+  margin: 0;
+}
+
+.messages-preview, .messages-meta {
+  display: grid;
+  gap: 3px;
+  font-size: .8rem;
+}
+
+.messages-preview > * {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.messages-preview span, .messages-meta time {
+  color: var(--t3);
+}
+
+.messages-meta {
+  justify-items: end;
+}
+
+.messages-preview strong, .messages-item.has-unread .messages-preview span:last-child {
+  font-weight: 700;
+  color: inherit;
+}
+
+.messages-pagination {
+  justify-content: space-between;
+}
+
+.messages-tools {
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.conversation-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--lime);
+  font-size: .85rem;
+}
+
+.messages-tools, .messages-back {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .messages-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .messages-grid:not(.has-thread) .messages-pane,
+  .messages-grid.has-thread .messages-sidebar {
+    display: none;
+  }
+
+  .messages-tools {
+    display: flex;
+  }
+
+  .messages-back {
+    display: inline-flex;
+    margin-right: auto;
+  }
+
+  .messages-list {
+    max-height: none;
+  }
+
+  .main-nav {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+}

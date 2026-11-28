@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import api from '../api/apiService'
 import { useAuth } from '../context/auth'
 import { Empty, Feedback, Loading } from '../components/UI'
@@ -19,10 +19,10 @@ function mergeMessages(previous, incoming) {
 
 export default function Conversation() {
   const { id } = useParams()
-  return <Thread key={id} id={id} />
+  return <Navigate replace to={'/messages?conversation=' + id} />
 }
 
-function Thread({ id }) {
+export function Thread({ id }) {
   const { user } = useAuth()
   const employer = user.role === 'EMPLOYER'
   const viewport = useRef(null)
@@ -59,7 +59,9 @@ function Thread({ id }) {
       setLoadError('')
       if (latest.unread && latest.messages[0] && !document.hidden) {
         // A read-receipt failure should not prevent viewing the conversation.
-        await api.readMessages(id, latest.messages[0].id, controller.signal).catch(() => {})
+        await api.readMessages(id, latest.messages[0].id, controller.signal)
+          .then(() => window.dispatchEvent(new Event('conversations-updated')))
+          .catch(() => {})
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -127,6 +129,7 @@ function Thread({ id }) {
       scroll.current = { bottom: true }
       setMessages((previous) => mergeMessages(previous, [message]))
       setText('')
+      window.dispatchEvent(new Event('conversations-updated'))
     } catch (error) {
       setActionError(error.message)
     } finally {
@@ -136,11 +139,7 @@ function Thread({ id }) {
   }
 
   return (
-    <div className="container section narrow">
-      <Link className="back-link" to={employer ? '/employer/jobs' : '/student/applications'}>
-        ← {employer ? 'Về tin tuyển dụng' : 'Về đơn ứng tuyển'}
-      </Link>
-      <h1>Trao đổi công việc</h1>
+    <div className="inbox-thread">
       {!thread && (
         <>
           <Feedback error={loadError} />
@@ -153,6 +152,12 @@ function Thread({ id }) {
             <p>{employer ? 'Ứng viên' : 'Nhà tuyển dụng'}</p>
             <h2>{thread.participant}</h2>
             <p>{thread.jobTitle}</p>
+            <nav className="conversation-links" aria-label="Thông tin liên quan">
+              <Link to={'/jobs/' + thread.jobId}>Xem công việc</Link>
+              {employer
+                ? <Link to={'/employer/jobs/' + thread.jobId + '/applications?application=' + id}>Hồ sơ ứng viên</Link>
+                : <Link to={'/employers/' + thread.participantId}>Hồ sơ công ty</Link>}
+            </nav>
           </header>
           {(hasOlder ?? thread.hasOlder) && (
             <div className="conversation-history">

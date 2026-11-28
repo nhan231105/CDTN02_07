@@ -9,7 +9,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import api from '../api/apiService'
-import { hasApplication } from '../utils/applications'
+
 import { useAuth } from '../context/auth'
 import { Feedback, Field, Loading, Modal, Status } from '../components/UI'
 import SaveButton from '../components/SaveButton'
@@ -34,6 +34,7 @@ export default function JobDetail() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [reviews, setReviews] = useState(null)
+  const [conversationId, setConversationId] = useState(null)
   const [coverLetter, setCoverLetter] = useState('')
   const [consent, setConsent] = useState(false)
   const [cv, setCv] = useState(null)
@@ -70,11 +71,15 @@ export default function JobDetail() {
     Promise.resolve().then(async () => {
       if (!active) return
       setApplied(false)
+      setConversationId(null)
       setApplicationChecking(user?.role === 'STUDENT')
       if (user?.role !== 'STUDENT') return
       try {
-        const found = await hasApplication(id, api.applications)
-        if (active) setApplied(found)
+        const access = await api.jobConversation(id)
+        if (active) {
+          setApplied(Boolean(access.status))
+          setConversationId(access.applicationId)
+        }
       } catch (err) {
         if (active) setError(err.message)
       } finally {
@@ -305,6 +310,11 @@ export default function JobDetail() {
               <ProjectDataNotice id="job-data-notice" />
             </div>
             <div className="jd-actions">
+              {conversationId && (
+                <Link className="btn secondary" to={'/messages?conversation=' + conversationId}>
+                  Nhắn tin
+                </Link>
+              )}
               {canApply && (
                 <button
                   className="btn primary"
@@ -326,6 +336,9 @@ export default function JobDetail() {
               )}
             </div>
           </div>
+          {user?.role === 'STUDENT' && !conversationId && !applicationChecking && (
+            <p className="muted small-text">Bạn có thể nhắn tin sau khi nhà tuyển dụng duyệt đơn ứng tuyển.</p>
+          )}
           <Feedback error={!open ? error : ''} />
           <div className="surface rich-content">
             <h2>Mô tả công việc</h2>

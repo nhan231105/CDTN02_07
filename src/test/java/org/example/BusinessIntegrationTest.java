@@ -234,6 +234,24 @@ class BusinessIntegrationTest {
                 .contentType("application/json").content(body)).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long messageId = mapper.readTree(sent).path("id").asLong();
+        mvc.perform(get("/me/conversations").param("q", "Conversation")
+                .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conversations[0].applicationId").value(id))
+                .andExpect(jsonPath("$.conversations[0].lastBody").value("Hẹn gặp lúc 9 giờ."))
+                .andExpect(jsonPath("$.conversations[0].lastSentAt").isNotEmpty())
+                .andExpect(jsonPath("$.conversations[0].unread").value(1))
+                .andExpect(jsonPath("$.unread").value(1));
+        mvc.perform(get("/me/conversations/unread").header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andExpect(content().string("1"));
+        mvc.perform(get("/me/conversations").header("Authorization", "Bearer " + otherStudentToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.conversations").isEmpty());
+        mvc.perform(get("/me/conversations").header("Authorization", "Bearer " + otherEmployerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.conversations").isEmpty());
+        mvc.perform(get(path + "/avatar").header("Authorization", "Bearer " + otherEmployerToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/me/conversations/job/" + job.getId()).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.applicationId").value(id));
         mvc.perform(get(path).header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.unread").value(1))
                 .andExpect(jsonPath("$.messages[0].mine").value(false));

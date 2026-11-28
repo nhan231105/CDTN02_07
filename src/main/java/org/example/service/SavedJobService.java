@@ -7,6 +7,10 @@ import org.example.entity.*;
 import org.example.repository.JobRepository;
 import org.example.repository.SavedJobRepository;
 import org.example.repository.UserRepository;
+import org.example.repository.EmployerProfileRepository;
+import org.example.repository.ApplicationRepository;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.example.security.CurrentUser;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
@@ -24,12 +28,24 @@ public class SavedJobService {
     private final SavedJobRepository savedJobs;
     private final JobRepository jobs;
     private final UserRepository users;
+    private final EmployerProfileRepository employers;
+    private final ApplicationRepository applications;
 
     public Page<SavedJobDTO> list(Pageable pageable) {
         CurrentUser.requireRole(UserRole.STUDENT);
         Pageable page = PageRequest.of(Math.max(0, pageable.getPageNumber()), Math.max(1, Math.min(12, pageable.getPageSize())),
                 Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        return savedJobs.findByStudentIdAndJobRemovedByAdminFalse(CurrentUser.id(), page).map(SavedJobDTO::of);
+        long studentId = CurrentUser.id();
+        var saved = savedJobs.findByStudentIdAndJobRemovedByAdminFalse(studentId, page);
+        if (saved.isEmpty()) return saved.map(item -> SavedJobDTO.of(item, null, null));
+        var employerIds = saved.stream().map(item -> item.getJob().getEmployer().getId()).distinct().toList();
+        var profiles = employers.findAllById(employerIds).stream()
+                .collect(Collectors.toMap(EmployerProfile::getUserId, Function.identity()));
+        var jobIds = saved.stream().map(item -> item.getJob().getId()).toList();
+        var applicationsByJob = applications.findByStudentIdAndJobIdIn(studentId, jobIds).stream()
+                .collect(Collectors.toMap(item -> item.getJob().getId(), Function.identity()));
+        return saved.map(item -> SavedJobDTO.of(item, profiles.get(item.getJob().getEmployer().getId()),
+                applicationsByJob.get(item.getJob().getId())));
     }
 
     public List<Long> ids() {

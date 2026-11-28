@@ -23,6 +23,7 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     Page<Application> findByStudentIdOrderByCreatedAtDesc(Long studentId, Pageable pageable);
     @EntityGraph(attributePaths = {"job", "job.employer", "student"})
     Optional<Application> findByJobIdAndStudentId(Long jobId, Long studentId);
+    java.util.List<Application> findByStudentIdAndJobIdIn(Long studentId, java.util.List<Long> jobIds);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Application a join fetch a.job j join fetch j.employer join fetch a.student where a.id = :id")
     Optional<Application> findLockedById(@Param("id") Long id);

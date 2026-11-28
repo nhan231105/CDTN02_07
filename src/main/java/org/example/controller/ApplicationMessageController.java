@@ -19,6 +19,11 @@ public class ApplicationMessageController {
         return messages.list(id, page);
     }
 
+    @GetMapping("/avatar")
+    public org.springframework.http.ResponseEntity<byte[]> avatar(@PathVariable Long id) {
+        return messages.studentAvatar(id);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApplicationMessageService.Message send(@PathVariable Long id, @Valid @RequestBody SendMessage request) {

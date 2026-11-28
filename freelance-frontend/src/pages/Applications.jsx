@@ -166,7 +166,7 @@ export default function Applications() {
                 {app.status === 'APPROVED' && (
                   <Link
                     className="btn secondary small"
-                    to={'/applications/' + app.id + '/messages'}
+                    to={'/messages?conversation=' + app.id}
                   >
                     Liên hệ nhà tuyển dụng
                   </Link>

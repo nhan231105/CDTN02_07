@@ -16,7 +16,7 @@ export default function CompanyLogo({ id, name, className = '', version }) {
           onError={() => setFailedSrc(src)}
         />
       ) : (
-        version ? '—' : (name || 'C').charAt(0)
+        (name || 'C').charAt(0)
       )}
     </span>
   )

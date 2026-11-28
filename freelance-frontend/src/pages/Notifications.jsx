@@ -59,7 +59,7 @@ export default function Notifications() {
   const target = (n) => {
     if (n.relatedType === 'MESSAGE' && n.relatedId)
       return [
-        '/applications/' + n.relatedId + '/messages',
+        '/messages?conversation=' + n.relatedId,
         user.role === 'STUDENT' ? 'Liên hệ nhà tuyển dụng →' : 'Mở hội thoại →',
       ]
     if (user.role === 'EMPLOYER' && n.relatedType === 'JOB_APPLICATIONS')

@@ -26,7 +26,7 @@ describe('employer logos', () => {
     expect(container.querySelector('img')).toBeNull()
     rerender(<CompanyLogo id={3} name="Cà phê Mây Sớm" version="broken" />)
     fireEvent.error(container.querySelector('img'))
-    expect(screen.queryByText('C')).not.toBeInTheDocument()
+    expect(screen.getByText('C')).toBeInTheDocument()
     rerender(<CompanyLogo id={3} name="Cà phê Mây Sớm" version="new" />)
     expect(container.querySelector('img')).toHaveAttribute('src', '/api/employers/3/logo?revision=2&v=new')
   })
